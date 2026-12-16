@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>School Self-Registration — Private School Association (PSA) Bara, Khyber</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+
+  <style>
+    :root {
+      --psa-primary: #047857;
+      --psa-primary-hover: #065f46;
+      --psa-sidebar-bg: #064e3b;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .psa-btn-primary {
+      background: var(--psa-primary);
+      color: #fff;
+      transition: all .15s;
+    }
+    .psa-btn-primary:hover:not(:disabled) {
+      background: var(--psa-primary-hover);
+    }
+    .psa-btn-primary:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+    .psa-ring-focus:focus {
+      outline: none;
+      border-color: var(--psa-primary);
+      box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.18);
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.9); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .animate-pop-in {
+      animation: popIn .2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- GLOBAL LOADER -->
+  <div id="psaLoader" class="fixed inset-0 z-[100] hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center">
+    <div class="bg-white rounded-3xl p-7 shadow-2xl flex flex-col items-center gap-3 animate-pop-in border">
+      <div class="relative w-20 h-20 flex items-center justify-center">
+        <div class="absolute inset-0 rounded-full border-4 border-emerald-100 border-t-emerald-600 animate-spin"></div>
+        <div class="w-14 h-14 rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-black text-lg tracking-wider flex items-center justify-center shadow-inner">PSA</div>
+      </div>
+      <div id="psaLoaderText" class="text-xs font-bold text-slate-700">Processing...</div>
+    </div>
+  </div>
+
+  <!-- CENTER POPUP -->
+  <div id="centerPopupModal" class="fixed inset-0 z-[95] hidden bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl border p-6 text-center space-y-4 animate-pop-in">
+      <div id="centerPopupIconWrap" class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center"></div>
+      <div>
+        <h3 id="centerPopupTitle" class="text-lg font-bold">Notice</h3>
+        <p id="centerPopupMsg" class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed"></p>
+      </div>
+      <button onclick="closeCenterPopup()" class="psa-btn-primary w-full py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2">
+        <i data-lucide="check" class="w-4 h-4"></i>OK
+      </button>
+    </div>
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="bg-[#064e3b] text-white shadow-lg">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5 text-center sm:text-left">
+        <img src="https://qgmmrecnkwpcedsltdzl.supabase.co/storage/v1/object/public/PSA%20Documnets/PSA%20Logo.jpeg"
+             class="w-14 h-14 rounded-2xl object-cover bg-white p-1 shadow-md shrink-0" alt="PSA Logo" />
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight">Private School Association (PSA) Bara, Khyber</h1>
+          <p class="text-xs text-emerald-100 opacity-90">Online School Registration & Receipt Submission Portal</p>
+        </div>
+      </div>
+
+      <button type="button" onclick="openEditLookupModal()"
+              class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-400 hover:bg-amber-300 text-slate-900 inline-flex items-center gap-1.5 shadow transition shrink-0">
+        <i data-lucide="search" class="w-3.5 h-3.5"></i>
+        <span>Check Status / Edit School</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-5">
+
+    <!-- MESSAGE 1: SHOWN ONLY FOR NEW REGISTRATION (Hidden when already registered) -->
+    <section id="topInstructionBanner" class="bg-emerald-50 border-2 border-emerald-500/30 rounded-2xl shadow-sm px-5 py-3.5 flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+        <i data-lucide="info" class="w-5 h-5"></i>
+      </div>
+      <p class="text-xs sm:text-sm font-semibold text-emerald-950">
+        Please enter your complete school name, address, WhatsApp number, logo, and fee receipt. Your username and password will be sent via WhatsApp after approval.
+      </p>
+    </section>
+
+    <!-- MESSAGE 2: SHOWN ONLY WHEN ALREADY REGISTERED (Hides top banner; shows ONLY Pending OR ONLY Approved) -->
+    <section id="statusDisplaySection" class="hidden rounded-2xl shadow-md border-2 p-5 transition-all">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-2 flex-1">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span id="statusSingleBadge"></span>
+            <span id="statusSchoolCode" class="font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-800 shadow-sm"></span>
+            <h3 id="statusSchoolTitle" class="text-sm sm:text-base font-bold text-slate-900"></h3>
+          </div>
+          <p id="statusDynamicMessage" class="text-xs sm:text-sm font-semibold"></p>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="viewReceiptBtn" onclick="openReceiptZoom()" class="hidden px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 inline-flex items-center gap-1.5">
+            <i data-lucide="eye" class="w-3.5 h-3.5 text-emerald-700"></i>View Receipt
+          </button>
+          <button type="button" onclick="loadMyLocalSchoolForEdit()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white inline-flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>Edit Details
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCHOOL REGISTRATION FORM CARD -->
+    <section class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex flex-wrap justify-between items-center gap-2">
+        <h2 id="schoolFormHeading" class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="school" class="w-5 h-5"></i>
+          <span>Register New School</span>
+        </h2>
+        <div class="flex items-center gap-2">
+          <span id="formModePill" class="px-3 py-1 rounded-full text-xs font-semibold bg-white/20">Direct Registration</span>
+          <button type="button" id="switchNewBtn" onclick="switchToNewRegistration()" class="hidden px-3 py-1 rounded-full text-xs font-semibold bg-white text-emerald-800 hover:bg-emerald-50">
+            + New School
+          </button>
+        </div>
+      </div>
+
+      <form id="schoolForm" onsubmit="handleSaveSchool(event)" class="p-6 space-y-5">
+        <input type="hidden" id="schoolEditId" />
+        <input type="hidden" id="schoolExistingLogoUrl" />
+        <input type="hidden" id="schoolExistingLogoPath" />
+        <input type="hidden" id="receiptEditId" />
+        <input type="hidden" id="existingReceiptUrl" />
+        <input type="hidden" id="existingReceiptPath" />
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+          <!-- School ID (Auto) -->
+          <div>
+            <label class="block text-xs font-semibold mb-1">School ID (Auto)</label>
+            <div class="relative">
+              <i data-lucide="hash" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="schoolCodeInput" readonly placeholder="Auto Assigned"
+                     class="w-full pl-9 pr-3 py-2 text-sm font-mono font-bold rounded-xl border bg-slate-100 text-slate-600" />
+            </div>
+          </div>
+
+          <!-- School Name (BLOCK LETTERS) -->
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold mb-1">School Name (BLOCK LETTERS) *</label>
+            <div class="relative">
+              <i data-lucide="building-2" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="schoolNameInput" required
+                     placeholder="ENTER FULL SCHOOL NAME IN BLOCK LETTERS"
+                     oninput="this.value = this.value.toUpperCase()"
+                     class="psa-ring-focus uppercase w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300" />
+            </div>
+          </div>
+
+          <!-- School Status -->
+          <div>
+            <label class="block text-xs font-semibold mb-1">School Status *</label>
+            <div class="relative">
+              <i data-lucide="layers" class="w-4 h-4 text-blue-600 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <select id="schoolStatusInput" required class="psa-ring-focus w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300 bg-white">
+                <option value="">Select</option>
+                <option value="High">High</option>
+                <option value="Middle">Middle</option>
+                <option value="Primary">Primary</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Principal Name -->
+          <div>
+            <label class="block text-xs font-semibold mb-1">Principal Name *</label>
+            <div class="relative">
+              <i data-lucide="user-check" class="w-4 h-4 text-indigo-600 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="schoolPrincipalInput" required placeholder="Principal full name"
+                     class="psa-ring-focus w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300" />
+            </div>
+          </div>
+
+          <!-- Zone -->
+          <div>
+            <label class="block text-xs font-semibold mb-1">Zone *</label>
+            <div class="relative">
+              <i data-lucide="map-pin" class="w-4 h-4 text-rose-600 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <select id="schoolZoneInput" required class="psa-ring-focus w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300 bg-white">
+                <option value="">Loading Zones...</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Contact Number -->
+          <div>
+            <label class="block text-xs font-semibold mb-1">Contact Number *</label>
+            <div class="relative">
+              <i data-lucide="phone" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="schoolContactInput" type="tel" required placeholder="03xx-xxxxxxx"
+                     class="psa-ring-focus w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300" />
+            </div>
+          </div>
+
+          <!-- WhatsApp Number -->
+          <div>
+            <label class="block text-xs font-semibold mb-1">WhatsApp Number *</label>
+            <div class="relative">
+              <i data-lucide="message-circle" class="w-4 h-4 text-green-600 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="schoolWhatsappInput" type="tel" required placeholder="03xx-xxxxxxx"
+                     class="psa-ring-focus w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300" />
+            </div>
+          </div>
+
+          <!-- Gmail / Email -->
+          <div>
+            <label class="block text-xs font-semibold mb-1">Gmail / Email *</label>
+            <div class="relative">
+              <i data-lucide="mail" class="w-4 h-4 text-sky-600 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="schoolEmailInput" type="email" required placeholder="school@gmail.com"
+                     class="psa-ring-focus w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300" />
+            </div>
+          </div>
+
+          <!-- Address -->
+          <div class="md:col-span-3">
+            <label class="block text-xs font-semibold mb-1">Address *</label>
+            <div class="relative">
+              <i data-lucide="map" class="w-4 h-4 text-amber-600 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="schoolAddressInput" required placeholder="Village, Tehsil Bara, District Khyber"
+                     class="psa-ring-focus w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300" />
+            </div>
+          </div>
+
+          <!-- School Logo Upload + Cropper -->
+          <div class="md:col-span-1 flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div id="schoolLogoPlaceholder" class="w-14 h-14 rounded-xl border-2 border-dashed border-slate-300 bg-white flex items-center justify-center text-slate-400 shrink-0">
+              <i data-lucide="image" class="w-6 h-6"></i>
+            </div>
+            <img id="schoolLogoPreview" class="hidden w-14 h-14 rounded-xl object-cover border shrink-0 bg-white" alt="Logo Preview" />
+            <div class="min-w-0 flex-1">
+              <label class="block text-xs font-bold text-slate-700 mb-1">School Logo</label>
+              <input id="schoolLogoFileInput" type="file" accept="image/*" onchange="openImageCropper(event)" class="text-xs w-full text-slate-600" />
+            </div>
+          </div>
+
+          <!-- Fee Receipt Image Submission -->
+          <div class="md:col-span-2 flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl bg-amber-50/60 border border-amber-200">
+            <div id="receiptPlaceholder" class="w-16 h-16 rounded-xl border-2 border-dashed border-amber-300 bg-white flex items-center justify-center text-amber-500 shrink-0">
+              <i data-lucide="receipt" class="w-7 h-7"></i>
+            </div>
+            <img id="receiptPreviewImg" onclick="openReceiptZoom()" title="Click to enlarge"
+                 class="hidden w-16 h-16 rounded-xl object-cover border border-amber-300 bg-white shrink-0 cursor-pointer hover:opacity-90" alt="Receipt Preview" />
+            <div class="min-w-0 flex-1 space-y-1">
+              <label class="block text-xs font-bold text-slate-800">
+                Fee Receipt Image <span id="receiptReqStar" class="text-rose-600">*</span>
+              </label>
+              <p class="text-[11px] text-slate-600">JPG, PNG or WEBP (Max 3 MB)</p>
+              <input id="receiptFileInput" type="file" accept="image/*" onchange="handleReceiptSelection(event)"
+                     class="text-xs w-full text-slate-600 file:mr-2 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-100 file:text-amber-800 hover:file:bg-amber-200 cursor-pointer" />
+            </div>
+          </div>
+
+        </div>
+
+        <div class="flex flex-wrap justify-between items-center gap-3 pt-4 border-t border-slate-100">
+          <div class="text-xs text-slate-500">
+            <span class="font-semibold text-emerald-700">Note:</span> One Gmail address can register only one school.
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="resetSchoolForm()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 inline-flex items-center gap-1.5">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>Reset
+            </button>
+            <button type="submit" id="saveSchoolBtn" class="psa-btn-primary px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shadow">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span id="saveSchoolBtnText">Submit Registration</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-slate-200 px-6 py-3.5 text-xs text-slate-500 flex flex-wrap justify-between items-center gap-2">
+    <span>© <span id="footerYear"></span> Private School Association (PSA) Bara, Khyber</span>
+    <span>Official School Self-Registration Form</span>
+  </footer>
+
+  <!-- MODAL: EDIT / CHECK STATUS LOOKUP -->
+  <div id="editLookupModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl animate-pop-in">
+      <div class="px-6 py-4 bg-gradient-to-r from-indigo-600 to-blue-600 text-white flex justify-between items-center">
+        <h3 class="font-bold text-sm flex items-center gap-2">
+          <i data-lucide="search" class="w-4 h-4"></i>Check Status / Edit Registered School
+        </h3>
+        <button type="button" onclick="closeEditLookupModal()" class="text-white/80 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="handleLookupSchoolForEdit(event)" class="p-6 space-y-4">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Enter your registered <b>Gmail / Email</b> and <b>Phone Number</b> to check your application status or edit details.
+        </p>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Registered Gmail / Email *</label>
+          <div class="relative">
+            <i data-lucide="mail" class="w-4 h-4 text-sky-600 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="lookupEmail" type="email" required placeholder="school@gmail.com" class="psa-ring-focus w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Registered Contact / WhatsApp Number *</label>
+          <div class="relative">
+            <i data-lucide="phone" class="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="lookupPhone" type="tel" required placeholder="03xx-xxxxxxx" class="psa-ring-focus w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeEditLookupModal()" class="px-4 py-2 text-xs font-semibold bg-slate-100 rounded-xl">Cancel</button>
+          <button type="submit" class="psa-btn-primary px-5 py-2 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5">
+            <i data-lucide="search" class="w-3.5 h-3.5"></i>Find My School
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: IMAGE CROPPER (School Logo) -->
+  <div id="cropperModal" class="fixed inset-0 z-50 hidden bg-slate-900/75 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl overflow-hidden shadow-2xl">
+      <div class="px-5 py-3 border-b flex justify-between items-center">
+        <h3 class="font-bold text-sm">Crop School Logo</h3>
+        <button type="button" onclick="closeImageCropper()"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-4">
+        <div class="h-72 bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center">
+          <img id="cropTargetImage" class="max-h-full block" />
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t flex justify-end gap-2">
+        <button type="button" onclick="closeImageCropper()" class="px-4 py-2 text-xs border rounded-xl">Cancel</button>
+        <button type="button" onclick="applyImageCrop()" class="psa-btn-primary px-4 py-2 text-xs rounded-xl font-semibold inline-flex items-center gap-1">
+          <i data-lucide="crop" class="w-3.5 h-3.5"></i>Crop & Preview
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FULL RECEIPT VIEWER -->
+  <div id="receiptZoomModal" class="fixed inset-0 z-[90] hidden bg-slate-900/80 flex items-center justify-center p-4">
+    <div class="bg-white max-w-2xl w-full rounded-2xl overflow-hidden shadow-2xl animate-pop-in">
+      <div class="px-5 py-3 bg-slate-900 text-white flex justify-between items-center">
+        <h3 class="text-sm font-bold flex items-center gap-2"><i data-lucide="receipt" class="w-4 h-4 text-amber-400"></i>Submitted Fee Receipt</h3>
+        <button type="button" onclick="document.getElementById('receiptZoomModal').classList.add('hidden')"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-4 bg-slate-100 flex justify-center max-h-[75vh] overflow-auto">
+        <img id="receiptZoomImg" class="max-w-full rounded-xl shadow border bg-white" alt="Receipt Full View" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const APP_CONFIG = {
+      apiUrl: 'https://qgmmrecnkwpcedsltdzl.supabase.co',
+      apiPublicKey: 'sb_publishable_ZojVPIvKzglSzvS9u_bNag_aO2RnuOa',
+      storageBucket: 'PSA Documnets'
+    };
+
+    const dataClient = window.supabase.createClient(APP_CONFIG.apiUrl, APP_CONFIG.apiPublicKey);
+
+    let allZones = [];
+    let cropperInstance = null;
+    let croppedSchoolBlob = null;
+    let selectedReceiptFile = null;
+    let currentReceiptPreviewUrl = null;
+    const LOCAL_SCHOOL_KEY = 'psa_self_registered_school';
+
+    function showLoader(txt = 'Please wait...') {
+      document.getElementById('psaLoaderText').textContent = txt;
+      document.getElementById('psaLoader').classList.remove('hidden');
+    }
+    function hideLoader() {
+      document.getElementById('psaLoader').classList.add('hidden');
+    }
+    function showCenterPopup(type, title, msg) {
+      const w = document.getElementById('centerPopupIconWrap');
+      w.className = 'w-14 h-14 rounded-2xl mx-auto flex items-center justify-center ' +
+        (type === 'success' ? 'bg-emerald-100 text-emerald-600' : type === 'warning' ? 'bg-amber-100 text-amber-600' : 'bg-rose-100 text-rose-600');
+      w.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle-2' : type === 'warning' ? 'alert-circle' : 'x-circle'}" class="w-8 h-8"></i>`;
+      document.getElementById('centerPopupTitle').textContent = title;
+      document.getElementById('centerPopupMsg').textContent = msg;
+      document.getElementById('centerPopupModal').classList.remove('hidden');
+      lucide?.createIcons();
+    }
+    function closeCenterPopup() {
+      document.getElementById('centerPopupModal').classList.add('hidden');
+    }
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+    function normalizePhone(p) {
+      return String(p || '').replace(/\D/g, '').slice(-10);
+    }
+
+    // LOGO PREVIEW & CROPPER
+    function setLogoPreview(url) {
+      const ph = document.getElementById('schoolLogoPlaceholder');
+      const img = document.getElementById('schoolLogoPreview');
+      if (url) {
+        img.src = url;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+      }
+    }
+    function openImageCropper(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      if (f.size > 2 * 1024 * 1024) {
+        e.target.value = '';
+        return showCenterPopup('error', 'Too Large', 'Logo image maximum size is 2 MB.');
+      }
+      const r = new FileReader();
+      r.onload = () => {
+        const img = document.getElementById('cropTargetImage');
+        img.src = r.result;
+        document.getElementById('cropperModal').classList.remove('hidden');
+        cropperInstance?.destroy();
+        cropperInstance = new Cropper(img, { aspectRatio: 1, viewMode: 1, autoCropArea: 0.9 });
+      };
+      r.readAsDataURL(f);
+    }
+    function closeImageCropper() {
+      cropperInstance?.destroy();
+      cropperInstance = null;
+      document.getElementById('cropperModal').classList.add('hidden');
+    }
+    function applyImageCrop() {
+      cropperInstance?.getCroppedCanvas({ width: 400, height: 400 }).toBlob(b => {
+        croppedSchoolBlob = b;
+        setLogoPreview(URL.createObjectURL(b));
+        closeImageCropper();
+      }, 'image/jpeg', 0.86);
+    }
+
+    // RECEIPT IMAGE PREVIEW & ZOOM
+    function setReceiptPreview(url) {
+      const ph = document.getElementById('receiptPlaceholder');
+      const img = document.getElementById('receiptPreviewImg');
+      currentReceiptPreviewUrl = url || null;
+      if (url) {
+        img.src = url;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+        document.getElementById('viewReceiptBtn').classList.remove('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+        document.getElementById('viewReceiptBtn').classList.add('hidden');
+      }
+    }
+    function handleReceiptSelection(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      if (f.size > 3 * 1024 * 1024) {
+        e.target.value = '';
+        return showCenterPopup('error', 'File Too Large', 'Receipt image maximum size is 3 MB.');
+      }
+      selectedReceiptFile = f;
+      setReceiptPreview(URL.createObjectURL(f));
+    }
+    function openReceiptZoom() {
+      if (!currentReceiptPreviewUrl) return;
+      document.getElementById('receiptZoomImg').src = currentReceiptPreviewUrl;
+      document.getElementById('receiptZoomModal').classList.remove('hidden');
+      lucide?.createIcons();
+    }
+
+    // LOAD ZONES & NEXT CODE
+    async function loadInitialData() {
+      try {
+        const { data: zones } = await dataClient.from('zones').select('*').eq('is_active', true).order('zone_name');
+        allZones = zones || [];
+        document.getElementById('schoolZoneInput').innerHTML =
+          '<option value="">Select Zone</option>' +
+          allZones.map(z => `<option value="${z.id}">${escapeHtml(z.zone_name)}</option>`).join('');
+      } catch (_) {}
+
+      try {
+        if (!document.getElementById('schoolEditId').value) {
+          const { data: nextCode } = await dataClient.rpc('fn_preview_next_school_code');
+          if (nextCode) document.getElementById('schoolCodeInput').value = nextCode;
+        }
+      } catch (_) {}
+    }
+
+    // SHOW STATUS CARD (Hides top banner; renders ONLY Pending OR ONLY Approved + 1 short English message)
+    function renderStatusCard(school, receipt) {
+      if (!school) return;
+
+      // Hide top instruction banner so ONLY one message section is visible
+      document.getElementById('topInstructionBanner').classList.add('hidden');
+
+      const sec = document.getElementById('statusDisplaySection');
+      const badgeEl = document.getElementById('statusSingleBadge');
+      const msgEl = document.getElementById('statusDynamicMessage');
+
+      const status = (school.approval_status || receipt?.status || 'Pending');
+      const isApproved = status === 'Approved';
+      const customMsg = (school.approval_message || receipt?.remarks || '').trim();
+
+      sec.classList.remove('hidden', 'bg-amber-50', 'border-amber-400', 'bg-emerald-50', 'border-emerald-400');
+
+      if (isApproved) {
+        sec.classList.add('bg-emerald-50', 'border-emerald-400');
+        badgeEl.className = 'px-4 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 bg-emerald-600 text-white shadow-md ring-4 ring-emerald-200';
+        badgeEl.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4"></i> APPROVED';
+        msgEl.className = 'text-xs sm:text-sm font-semibold text-emerald-900';
+        msgEl.textContent = customMsg || 'Your school is approved! Login credentials have been sent to your WhatsApp number.';
+      } else {
+        sec.classList.add('bg-amber-50', 'border-amber-400');
+        badgeEl.className = 'px-4 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 bg-amber-500 text-white shadow-md ring-4 ring-amber-200';
+        badgeEl.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span> PENDING';
+        msgEl.className = 'text-xs sm:text-sm font-semibold text-amber-950';
+        msgEl.textContent = customMsg || 'Your registration and receipt are under review. Login details will be sent via WhatsApp soon.';
+      }
+
+      document.getElementById('statusSchoolCode').textContent = `ID: ${school.school_code}`;
+      document.getElementById('statusSchoolTitle').textContent = school.school_name;
+
+      if (receipt?.receipt_url) {
+        setReceiptPreview(receipt.receipt_url);
+      }
+      lucide?.createIcons();
+    }
+
+    // POPULATE FORM IN EDIT MODE
+    function populateFormForEdit(s, receipt = null) {
+      document.getElementById('schoolEditId').value = s.id;
+      document.getElementById('schoolCodeInput').value = s.school_code || '';
+      document.getElementById('schoolNameInput').value = (s.school_name || '').toUpperCase();
+      document.getElementById('schoolStatusInput').value = s.school_status || '';
+      document.getElementById('schoolPrincipalInput').value = s.principal_name || '';
+      document.getElementById('schoolZoneInput').value = s.zone_id || '';
+      document.getElementById('schoolContactInput').value = s.contact_number || '';
+      document.getElementById('schoolWhatsappInput').value = s.whatsapp_number || '';
+      document.getElementById('schoolEmailInput').value = s.email || '';
+      document.getElementById('schoolEmailInput').readOnly = true;
+      document.getElementById('schoolEmailInput').classList.add('bg-slate-100', 'text-slate-600');
+      document.getElementById('schoolAddressInput').value = s.address || '';
+      document.getElementById('schoolExistingLogoUrl').value = s.logo_url || '';
+      document.getElementById('schoolExistingLogoPath').value = s.logo_path || '';
+      croppedSchoolBlob = null;
+      setLogoPreview(s.logo_url || null);
+
+      document.getElementById('receiptEditId').value = receipt?.id || '';
+      document.getElementById('existingReceiptUrl').value = receipt?.receipt_url || '';
+      document.getElementById('existingReceiptPath').value = receipt?.receipt_path || '';
+      selectedReceiptFile = null;
+      setReceiptPreview(receipt?.receipt_url || null);
+      document.getElementById('receiptReqStar').classList.toggle('hidden', !!receipt?.receipt_url);
+
+      document.getElementById('schoolFormHeading').innerHTML = '<i data-lucide="pencil" class="w-5 h-5"></i><span>Edit School Information & Receipt</span>';
+      document.getElementById('formModePill').textContent = 'Edit Mode';
+      document.getElementById('switchNewBtn').classList.remove('hidden');
+      document.getElementById('saveSchoolBtnText').textContent = 'Update School & Receipt';
+
+      renderStatusCard(s, receipt);
+      lucide?.createIcons();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function switchToNewRegistration() {
+      resetSchoolForm();
+      // Show top instruction banner, hide status card
+      document.getElementById('topInstructionBanner').classList.remove('hidden');
+      document.getElementById('statusDisplaySection').classList.add('hidden');
+      document.getElementById('schoolFormHeading').innerHTML = '<i data-lucide="school" class="w-5 h-5"></i><span>Register New School</span>';
+      document.getElementById('formModePill').textContent = 'Direct Registration';
+      document.getElementById('switchNewBtn').classList.add('hidden');
+      document.getElementById('saveSchoolBtnText').textContent = 'Submit Registration';
+      document.getElementById('receiptReqStar').classList.remove('hidden');
+      lucide?.createIcons();
+    }
+
+    function resetSchoolForm() {
+      document.getElementById('schoolForm').reset();
+      document.getElementById('schoolEditId').value = '';
+      document.getElementById('schoolExistingLogoUrl').value = '';
+      document.getElementById('schoolExistingLogoPath').value = '';
+      document.getElementById('receiptEditId').value = '';
+      document.getElementById('existingReceiptUrl').value = '';
+      document.getElementById('existingReceiptPath').value = '';
+      document.getElementById('schoolEmailInput').readOnly = false;
+      document.getElementById('schoolEmailInput').classList.remove('bg-slate-100', 'text-slate-600');
+      croppedSchoolBlob = null;
+      selectedReceiptFile = null;
+      setLogoPreview(null);
+      setReceiptPreview(null);
+      loadInitialData();
+    }
+
+    // SAVE OR UPDATE SCHOOL + RECEIPT
+    async function handleSaveSchool(e) {
+      e.preventDefault();
+      const editId = document.getElementById('schoolEditId').value;
+      const existingRecUrl = document.getElementById('existingReceiptUrl').value;
+      const email = document.getElementById('schoolEmailInput').value.trim().toLowerCase();
+
+      if (!selectedReceiptFile && !existingRecUrl) {
+        return showCenterPopup('warning', 'Receipt Required', 'Please upload a clear fee receipt image to submit.');
+      }
+
+      showLoader(editId ? 'Updating...' : 'Submitting...');
+      try {
+        if (!editId) {
+          const { data: existingList } = await dataClient
+            .from('schools')
+            .select('id, school_code, school_name')
+            .eq('email', email)
+            .is('deleted_at', null)
+            .limit(1);
+
+          if (existingList && existingList.length > 0) {
+            hideLoader();
+            return showCenterPopup(
+              'warning',
+              'Already Registered',
+              `School "${existingList[0].school_name}" is already registered with this email. Use "Check Status / Edit School" to view or update.`
+            );
+          }
+        }
+
+        let logoUrl = document.getElementById('schoolExistingLogoUrl').value || null;
+        let logoPath = document.getElementById('schoolExistingLogoPath').value || null;
+        const safePrefix = email.replace(/[^a-z0-9]/g, '_') || 'school';
+
+        if (croppedSchoolBlob) {
+          const fp = `schools/${safePrefix}_${Date.now()}.jpg`;
+          const { error: ue } = await dataClient.storage
+            .from(APP_CONFIG.storageBucket)
+            .upload(fp, croppedSchoolBlob, { contentType: 'image/jpeg', upsert: true });
+          if (ue) throw ue;
+          logoUrl = dataClient.storage.from(APP_CONFIG.storageBucket).getPublicUrl(fp).data.publicUrl;
+          logoPath = fp;
+        }
+
+        let receiptUrl = existingRecUrl || null;
+        let receiptPath = document.getElementById('existingReceiptPath').value || null;
+        if (selectedReceiptFile) {
+          const ext = (selectedReceiptFile.name.split('.').pop() || 'jpg').toLowerCase();
+          const rPath = `School Receipts/${safePrefix}_receipt_${Date.now()}.${ext}`;
+          const { error: re } = await dataClient.storage
+            .from(APP_CONFIG.storageBucket)
+            .upload(rPath, selectedReceiptFile, { contentType: selectedReceiptFile.type || 'image/jpeg', upsert: true });
+          if (re) throw re;
+          receiptUrl = dataClient.storage.from(APP_CONFIG.storageBucket).getPublicUrl(rPath).data.publicUrl;
+          receiptPath = rPath;
+        }
+
+        const schoolPayload = {
+          school_name: document.getElementById('schoolNameInput').value.trim().toUpperCase(),
+          school_status: document.getElementById('schoolStatusInput').value,
+          principal_name: document.getElementById('schoolPrincipalInput').value.trim(),
+          zone_id: document.getElementById('schoolZoneInput').value,
+          contact_number: document.getElementById('schoolContactInput').value.trim(),
+          whatsapp_number: document.getElementById('schoolWhatsappInput').value.trim() || null,
+          email: email,
+          address: document.getElementById('schoolAddressInput').value.trim(),
+          logo_url: logoUrl,
+          logo_path: logoPath
+        };
+
+        let savedSchool = null;
+        if (editId) {
+          const { data, error } = await dataClient.from('schools').update(schoolPayload).eq('id', editId).select().single();
+          if (error) throw error;
+          savedSchool = data;
+        } else {
+          schoolPayload.approval_status = 'Pending';
+          const { data, error } = await dataClient.from('schools').insert(schoolPayload).select().single();
+          if (error) throw error;
+          savedSchool = data;
+        }
+
+        let savedReceipt = null;
+        const receiptEditId = document.getElementById('receiptEditId').value;
+        if (selectedReceiptFile && receiptUrl) {
+          if (receiptEditId) {
+            const { data: rData, error: rErr } = await dataClient
+              .from('school_receipts')
+              .update({ receipt_url: receiptUrl, receipt_path: receiptPath, updated_at: new Date().toISOString() })
+              .eq('id', receiptEditId)
+              .select()
+              .single();
+            if (rErr) throw rErr;
+            savedReceipt = rData;
+          } else {
+            const { data: rData, error: rErr } = await dataClient
+              .from('school_receipts')
+              .insert({ school_id: savedSchool.id, receipt_url: receiptUrl, receipt_path: receiptPath, status: 'Pending' })
+              .select()
+              .single();
+            if (rErr) throw rErr;
+            savedReceipt = rData;
+          }
+        } else if (receiptEditId) {
+          const { data: rData } = await dataClient.from('school_receipts').select('*').eq('id', receiptEditId).maybeSingle();
+          savedReceipt = rData;
+        }
+
+        hideLoader();
+        localStorage.setItem(LOCAL_SCHOOL_KEY, JSON.stringify({ id: savedSchool.id, email: savedSchool.email }));
+        populateFormForEdit(savedSchool, savedReceipt);
+
+        showCenterPopup(
+          'success',
+          editId ? 'Updated' : 'Submitted!',
+          editId
+            ? 'School record and receipt updated successfully.'
+            : `School ID: ${savedSchool.school_code}. Status is Pending — credentials will be sent via WhatsApp once approved.`
+        );
+      } catch (err) {
+        hideLoader();
+        showCenterPopup('error', 'Error', err?.message || 'Could not save registration.');
+      }
+    }
+
+    async function fetchSchoolWithReceiptById(schoolId) {
+      const [{ data: school }, { data: receipt }] = await Promise.all([
+        dataClient.from('schools').select('*').eq('id', schoolId).is('deleted_at', null).maybeSingle(),
+        dataClient.from('school_receipts').select('*').eq('school_id', schoolId).order('uploaded_at', { ascending: false }).limit(1).maybeSingle()
+      ]);
+      return { school, receipt };
+    }
+
+    async function loadMyLocalSchoolForEdit() {
+      const raw = localStorage.getItem(LOCAL_SCHOOL_KEY);
+      if (!raw) return;
+      const cached = JSON.parse(raw);
+      showLoader('Loading record...');
+      try {
+        const { school, receipt } = await fetchSchoolWithReceiptById(cached.id);
+        hideLoader();
+        if (school) {
+          populateFormForEdit(school, receipt);
+        } else {
+          localStorage.removeItem(LOCAL_SCHOOL_KEY);
+          document.getElementById('statusDisplaySection').classList.add('hidden');
+          document.getElementById('topInstructionBanner').classList.remove('hidden');
+        }
+      } catch (_) {
+        hideLoader();
+      }
+    }
+
+    // LOOKUP MODAL
+    function openEditLookupModal() {
+      document.getElementById('editLookupModal').classList.remove('hidden');
+      lucide?.createIcons();
+    }
+    function closeEditLookupModal() {
+      document.getElementById('editLookupModal').classList.add('hidden');
+    }
+    async function handleLookupSchoolForEdit(e) {
+      e.preventDefault();
+      const email = document.getElementById('lookupEmail').value.trim().toLowerCase();
+      const phoneInput = normalizePhone(document.getElementById('lookupPhone').value);
+
+      if (!phoneInput) return showCenterPopup('warning', 'Invalid Number', 'Please enter a valid phone number.');
+      showLoader('Searching...');
+      try {
+        const { data: school, error } = await dataClient
+          .from('schools')
+          .select('*')
+          .eq('email', email)
+          .is('deleted_at', null)
+          .maybeSingle();
+
+        if (error) throw error;
+        if (!school) {
+          hideLoader();
+          return showCenterPopup('error', 'Not Found', 'No school found with this email.');
+        }
+
+        const cMatch = normalizePhone(school.contact_number) === phoneInput;
+        const wMatch = normalizePhone(school.whatsapp_number) === phoneInput;
+        if (!cMatch && !wMatch) {
+          hideLoader();
+          return showCenterPopup('error', 'Verification Failed', 'Phone number does not match our records.');
+        }
+
+        const { data: receipt } = await dataClient
+          .from('school_receipts')
+          .select('*')
+          .eq('school_id', school.id)
+          .order('uploaded_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        hideLoader();
+        closeEditLookupModal();
+        localStorage.setItem(LOCAL_SCHOOL_KEY, JSON.stringify({ id: school.id, email: school.email }));
+        populateFormForEdit(school, receipt);
+      } catch (err) {
+        hideLoader();
+        showCenterPopup('error', 'Error', err?.message || 'Could not retrieve school.');
+      }
+    }
+
+    // BOOTSTRAP
+    async function init() {
+      document.getElementById('footerYear').textContent = new Date().getFullYear();
+      await loadInitialData();
+
+      const savedRaw = localStorage.getItem(LOCAL_SCHOOL_KEY);
+      if (savedRaw) {
+        try {
+          const saved = JSON.parse(savedRaw);
+          const { school, receipt } = await fetchSchoolWithReceiptById(saved.id);
+          if (school) renderStatusCard(school, receipt);
+        } catch (_) {}
+      }
+      lucide?.createIcons();
+    }
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
